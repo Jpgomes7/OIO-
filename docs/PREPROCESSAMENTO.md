@@ -97,11 +97,4 @@ Foto da câmera → [1] Correção da câmera → [2] Portão de qualidade → [
 
 ---
 
-## 6. Síntese para falar (1 minuto)
 
-> "O pré-processamento tem quatro camadas. **Primeiro**, corrigimos os defeitos físicos da nossa câmera: imagem invertida, distorção, poeira, reflexo e ruído. **Segundo**, um portão de qualidade barra a foto ruim e pede uma nova na hora. **Terceiro**, padronizamos a imagem em unidades anatômicas, para que qualquer câmera fique comparável. **Quarto**, cada doença tem o seu ramo, porque cada uma está num lugar diferente da retina:
-> - **Retinopatia:** a retina inteira, com contraste aumentado só no brilho, para não perder a cor das lesões.
-> - **Glaucoma:** recorte do disco óptico para medir a escavação, o mesmo número que o oftalmologista usa.
-> - **DMRI:** recorte da mácula com a cor preservada e medidas de textura por anel, porque as bases são pequenas.
->
-> E no treino, simulamos as fotos do nosso aparelho, para que a IA aprenda com o tipo de imagem que ela vai receber de verdade."
