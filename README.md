@@ -12,7 +12,9 @@ Justificativa de cada etapa: [`docs/PREPROCESSAMENTO.md`](docs/PREPROCESSAMENTO.
 ## Google Colab
 
 1. Envie `oio-preproc.zip` (código + notebooks + dados) para a raiz do seu Google Drive.
-2. Abra qualquer notebook de `notebooks/` no Colab (`Arquivo → Fazer upload de notebook`) com GPU T4.
+2. No Colab, abra `notebooks/OIO_Completo.ipynb` (`Arquivo → Fazer upload de notebook`), escolha GPU T4 e use
+   `Ambiente de execução → Executar tudo`. Ele reúne as partes 00–05 em sequência; os notebooks numerados
+   continuam disponíveis para rodar uma parte isolada.
 3. A primeira célula monta o Drive, extrai o zip em `/content/oio-preproc` e instala o pacote.
 
 Para gerar o zip de novo: `python scripts/empacotar_colab.py`.
@@ -42,6 +44,7 @@ Para gerar o zip de novo: `python scripts/empacotar_colab.py`.
 | 03 | `03_Glaucoma` | localizador de disco × máscaras do PAPILA, VCDR, ablação de ROI, U-Net disco/escavação |
 | 04 | `04_DMRI` | fóvea, recorte macular, grade ETDRS, 60 descritores, fusão com embeddings |
 | 05 | `05_Treino_e_Exportacao` | RD referível com simulação OIO e *focal loss*; TFLite FP16/INT8; `modelos/config.json` |
+| — | `OIO_Completo` | 00–05 num único arquivo (gerado por `scripts/juntar_notebooks.py`) |
 
 As ablações usam o mesmo protocolo: backbone congelado (EfficientNet-B0) → regressão logística → AUROC com IC95%
 no teste interno e em bases externas, com divisão por grupo. Defina `OIO_AMOSTRA=50` para uma execução rápida.
@@ -63,8 +66,8 @@ oio-preproc/
 │   ├── fluxo.py          captura → qualidade → entradas dos três ramos
 │   ├── inferencia.py     modelos TFLite (LiteRT)
 │   ├── dados.py · avaliacao.py · experimentos.py · embeddings.py · visualizacao.py · sintetico.py
-├── notebooks/            00–05
-├── scripts/              download_data · empacotar_colab · pi_inferencia · calibrar_camera · executar_notebooks · setup
+├── notebooks/            00–05 · OIO_Completo
+├── scripts/              download_data · empacotar_colab · juntar_notebooks · pi_inferencia · calibrar_camera · executar_notebooks · setup
 ├── tests/                pytest
 ├── data/                 manifest.csv · grupos.csv · raw/ (gerado)
 ├── modelos/              config.json · limiares · calibração · .tflite (gerados)
