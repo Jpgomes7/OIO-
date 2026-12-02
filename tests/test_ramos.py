@@ -1,0 +1,93 @@
+import math
+
+import numpy as np
+import pytest
+
+from oio_preproc import dmri as D, glaucoma as G, rd as R, texturas as T
+from oio_preproc.padronizacao import padronizar
+from oio_preproc.sintetico import posicao_disco, retina_sintetica
+
+
+@pytest.mark.parametrize("metodo", R.METODOS)
+def test_rd_saida(retina, metodo):
+    x = R.preprocessar_rd(retina, 128, metodo)
+    assert x.shape == (128, 128, 3) and x.dtype == np.uint8
+
+
+def test_rd_metodo_invalido(retina):
+    with pytest.raises(ValueError):
+        R.preprocessar_rd(retina, 64, "inexistente")
+
+
+def test_clahe_lab_preserva_cromaticidade(retina):
+    import cv2
+    a = cv2.cvtColor(retina, cv2.COLOR_RGB2LAB)[..., 1:].astype(int)
+    b = cv2.cvtColor(R.clahe_lab(retina), cv2.COLOR_RGB2LAB)[..., 1:].astype(int)
+    assert np.abs(a - b).mean() < 3
+
+
+def test_rd_sem_halo_na_borda(retina):
+    x = R.preprocessar_rd(retina, 256, "ben_graham")
+    assert x[0, 0].sum() == 0 and x[128, 128].sum() > 0
+
+
+@pytest.mark.parametrize("olho", ["OD", "OE"])
+@pytest.mark.parametrize("reflexo", [False, True])
+def test_localizar_disco(olho, reflexo):
+    img = retina_sintetica(768, seed=3, olho=olho, reflexo=reflexo)
+    sq, m = padronizar(img, 768)
+    d = G.localizar_disco(sq, m)
+    gx, gy = posicao_disco(768, olho)
+    assert math.hypot(d.cx - gx, d.cy - gy) < 0.5 * d.dd
+
+
+def test_glaucoma_rois(retina):
+    g = G.preprocessar_glaucoma(retina)
+    assert g["roi_segmentacao"].shape == (256, 256, 3) and g["roi_classificacao"].shape == (224, 224, 3)
+
+
+def test_vcdr_de_mascaras():
+    disco = np.zeros((100, 100), np.uint8)
+    esc = np.zeros_like(disco)
+    disco[20:80, 30:70] = 1
+    esc[35:65, 40:60] = 1
+    assert G.vcdr_de_mascaras(disco, esc) == pytest.approx(0.5)
+    assert math.isnan(G.vcdr_de_mascaras(np.zeros_like(disco), esc))
+
+
+def test_vcdr_analitico_ordena_glaucoma():
+    v = [G.vcdr_analitico(G.preprocessar_glaucoma(retina_sintetica(768, s, c))["roi_segmentacao"])["vcdr"]
+         for c in ("normal", "glaucoma") for s in (3, 7)]
+    assert np.mean(v[2:]) > np.mean(v[:2])
+
+
+@pytest.mark.parametrize("olho", ["OD", "OE"])
+def test_fovea_do_lado_oposto_ao_disco(olho):
+    d = D.preprocessar_dmri(retina_sintetica(768, seed=4, olho=olho))
+    fx = d["fovea"][0]
+    assert d["ancora"] == "disco"
+    assert (fx < d["disco"].cx) if olho == "OD" else (fx > d["disco"].cx)
+
+
+def test_aneis_etdrs_disjuntos():
+    a = D.aneis_etdrs(200, 60)
+    assert (sum(x.astype(int) for x in a) <= 1).all() and all(x.any() for x in a)
+
+
+def test_descritores_dmri():
+    d = D.preprocessar_dmri(retina_sintetica(768, seed=5, condicao="dmri"))
+    f = T.descritores_dmri(d["roi"], d["aneis"])
+    assert f.shape == (len(T.NOMES_DESCRITORES_DMRI),) == (60,) and np.isfinite(f).all()
+
+
+def test_glcm_textura_lisa_vs_ruidosa(rng):
+    m = np.ones((64, 64), np.uint8)
+    liso = np.full((64, 64), 128, np.uint8)
+    ruido = rng.integers(0, 256, (64, 64)).astype(np.uint8)
+    assert T.glcm(ruido, m)[0] > T.glcm(liso, m)[0]
+    assert T.glcm(liso, m)[2] == pytest.approx(1.0)
+
+
+def test_lbp_histograma_normalizado(rng):
+    h = T.lbp_uniforme(rng.integers(0, 256, (50, 50)).astype(np.uint8), np.ones((50, 50), np.uint8))
+    assert h.shape == (10,) and h.sum() == pytest.approx(1.0)

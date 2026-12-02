@@ -1,0 +1,7 @@
+{
+ "metodo_rd": "clahe_lab",
+ "tamanho": 224,
+ "ramos": {
+  "rd": {"modelo": "rd_referivel_fp16.tflite", "limiar": 0.5}
+ }
+}
