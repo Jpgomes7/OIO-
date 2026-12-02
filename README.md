@@ -1,13 +1,6 @@
 # OIO · Pré-processamento de retinografias
 
-Pré-processamento do retinógrafo de baixo custo baseado no *Open Indirect Ophthalmoscope* (lente condensadora de 20 D,
-câmera M12, Raspberry Pi 4 de 2 GB) para triagem de **retinopatia diabética (RD)**, **glaucoma** e **DMRI**.
-
-O pacote `oio_preproc` depende só de NumPy e OpenCV no caminho de inferência: o mesmo código validado nos notebooks
-roda no Raspberry Pi.
-
-```
-captura → correção da câmera → portão de qualidade → padronização → ramo da doença → modelo TFLite
+orreção da câmera → portão de qualidade → padronização → ramo da doença → modelo TFLite
           (rajada, desinversão,   (nitidez, ruído,     (FOV, quadrado,  RD: retina inteira + CLAHE-LAB
            distorção, campo plano, exposição, reflexo)  borda, DD)       Glaucoma: ROIs do disco + VCDR
            reflexo)                                                       DMRI: mácula + anéis ETDRS
