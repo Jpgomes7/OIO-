@@ -17,6 +17,29 @@ def distorcao_radial(rgb: np.ndarray, k1: float) -> np.ndarray:
                      cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
 
 
+def reflexo_especular(rgb: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """Reflexo da lente/córnea: núcleo especular que satura o sensor + halo difuso de baixa intensidade.
+    Só o núcleo é removido por inpainting; o halo fica para a correção de iluminação."""
+    s = rgb.shape[0]
+    centro = (int(s / 2 + rng.normal(0, 0.05 * s)), int(s / 2 + rng.normal(0, 0.05 * s)))
+    nucleo = np.zeros(rgb.shape[:2], np.float32)
+    cv2.circle(nucleo, centro, max(2, int(s * rng.uniform(0.008, 0.025))), 1.0, -1)
+    nucleo = cv2.GaussianBlur(nucleo, (0, 0), 0.003 * s)
+    halo = np.zeros_like(nucleo)
+    cv2.circle(halo, centro, int(s * rng.uniform(0.03, 0.08)), 1.0, -1)
+    halo = cv2.GaussianBlur(halo, (0, 0), 0.025 * s) * rng.uniform(0.15, 0.45)
+    g = np.clip(nucleo + halo, 0, 1)[..., None] * (rgb.max(axis=2, keepdims=True) > 0)
+    return np.clip(rgb.astype(np.float32) + 255 * g, 0, 255).astype(np.uint8)
+
+
+def simular_captura(rgb: np.ndarray, rng: np.random.Generator | None = None, p: float = 1.0,
+                    lado: int = 768) -> np.ndarray:
+    """Degrada a imagem crua (só padronizada, sem realce) como o OIO a capturaria. O pré-processamento
+    roda depois, na saída desta função, como no aparelho."""
+    from .padronizacao import padronizar
+    return simular_oio(padronizar(rgb, lado)[0], rng, p)
+
+
 def simular_oio(rgb: np.ndarray, rng: np.random.Generator | None = None, p: float = 0.8,
                 razao_fov=(0.6, 0.85)) -> np.ndarray:
     """Aproxima uma retinografia de mesa (quadrada, padronizada) de uma captura do OIO:
@@ -32,14 +55,9 @@ def simular_oio(rgb: np.ndarray, rng: np.random.Generator | None = None, p: floa
     if rng.random() < 0.6 * p:
         img = distorcao_radial(img, rng.uniform(-0.15, 0.15))
     if rng.random() < 0.6 * p:
-        g = np.zeros(img.shape[:2], np.float32)
-        centro = (int(s / 2 + rng.normal(0, 0.05 * s)), int(s / 2 + rng.normal(0, 0.05 * s)))
-        cv2.circle(g, centro, int(s * rng.uniform(0.02, 0.07)), 1.0, -1)
-        g = cv2.GaussianBlur(g, (0, 0), 0.02 * s) * rng.uniform(0.5, 1.0)
-        dentro = (img.max(axis=2, keepdims=True) > 0)
-        img = np.clip(img.astype(np.float32) + 255 * g[..., None] * dentro, 0, 255).astype(np.uint8)
+        img = reflexo_especular(img, rng)
     if rng.random() < 0.5 * p:
-        img = cv2.GaussianBlur(img, (0, 0), rng.uniform(0.3, 2.0))
+        img = cv2.GaussianBlur(img, (0, 0), rng.uniform(0.3, 2.0) * s / 768)  # σ definido a 768 px
     if rng.random() < p:
         f = img.astype(np.float32) / 255 * rng.uniform(0.85, 1.15, 3).astype(np.float32)
         img = (np.clip(f, 0, 1) ** rng.uniform(0.8, 1.2) * 255).astype(np.uint8)

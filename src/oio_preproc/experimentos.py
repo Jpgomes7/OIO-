@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from . import dados
-from .aumento import simular_oio
+from .aumento import simular_captura
 from .avaliacao import auc_ic, limiar_para_sensibilidade
 
 Variante = Callable[[np.ndarray], "np.ndarray | tuple"]
@@ -17,10 +17,11 @@ Variante = Callable[[np.ndarray], "np.ndarray | tuple"]
 
 def _seguro(fn, rel, simular, seed):
     try:
-        out = fn(dados.carregar_rgb(rel))
+        rgb = dados.carregar_rgb(rel)
+        if simular:  # a câmera degrada antes; o pré-processamento roda sobre a captura degradada
+            rgb = simular_captura(rgb, np.random.default_rng(zlib.crc32(rel.encode()) + seed))
+        out = fn(rgb)
         img, extra = out if isinstance(out, tuple) else (out, None)
-        if simular and img is not None:
-            img = simular_oio(img, np.random.default_rng(zlib.crc32(rel.encode()) + seed), p=1.0)
         return img, extra
     except Exception:  # noqa: BLE001
         return None
@@ -32,7 +33,7 @@ def representar(arquivos: list[str], variante: Variante, nome: str, extrator=Non
     Retorna (X, ok). Se a variante devolver (imagem, descritores), concatena; (None, descritores) usa só descritores."""
     from joblib import Parallel, delayed
     chave = hashlib.md5("|".join(arquivos).encode()).hexdigest()[:12]
-    tag = f"{nome}_{getattr(extrator, 'arquitetura', 'sem')}_{getattr(extrator, 'tamanho', 0)}_sim{int(simular)}_{chave}"
+    tag = f"{nome}_{getattr(extrator, 'arquitetura', 'sem')}_{getattr(extrator, 'tamanho', 0)}_sim{'cru' if simular else 0}_{chave}"
     cache = dados.PROCESSADOS / "embeddings" / f"{tag}.npz"
     if cache.exists():
         d = np.load(cache)

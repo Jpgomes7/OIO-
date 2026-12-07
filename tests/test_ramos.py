@@ -91,3 +91,21 @@ def test_glcm_textura_lisa_vs_ruidosa(rng):
 def test_lbp_histograma_normalizado(rng):
     h = T.lbp_uniforme(rng.integers(0, 256, (50, 50)).astype(np.uint8), np.ones((50, 50), np.uint8))
     assert h.shape == (10,) and h.sum() == pytest.approx(1.0)
+
+
+def test_segmentacao_pos_processamento_restringe_escavacao_ao_disco():
+    from oio_preproc import segmentacao as SG
+
+    class Falso:
+        def predict(self, X, verbose=0):
+            p = np.zeros((len(X), 64, 64, 2), np.float32)
+            p[:, 20:44, 20:44, 0] = 0.9          # disco
+            p[:, 2:6, 2:6, 0] = 0.9              # ruído fora do disco
+            p[:, 28:36, 28:36, 1] = 0.9          # escavação
+            p[:, 50:60, 50:60, 1] = 0.9          # "escavação" fora do disco
+            return p
+
+    m = SG.prever(Falso(), np.zeros((2, 64, 64, 3), np.uint8))
+    assert m.shape == (2, 64, 64, 2)
+    assert m[0, 3, 3, 0] == 0 and m[0, 30, 30, 0] and m[0, 30, 30, 1] and m[0, 55, 55, 1] == 0
+    assert SG.dice(m[0, ..., 1], m[0, ..., 1]) == 1.0

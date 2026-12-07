@@ -14,6 +14,33 @@ def test_simular_oio_mantem_forma(retina, rng):
         assert x.shape == sq.shape and x.dtype == np.uint8
 
 
+def test_simular_captura_parte_da_imagem_crua(retina, rng):
+    x = A.simular_captura(retina, rng, lado=384)
+    assert x.shape == (384, 384, 3) and x.dtype == np.uint8
+
+
+def test_reflexo_simulado_e_detectado_so_no_nucleo(retina):
+    from oio_preproc.camera import mascara_reflexo
+    sq, fov = padronizar(retina, 512)
+    for semente in range(5):
+        com = A.reflexo_especular(sq, np.random.default_rng(semente))
+        nucleo = (com.min(axis=2) >= 250) & (fov > 0)
+        m = mascara_reflexo(com, fov) > 0
+        assert nucleo.sum() > 0 and (m & nucleo).sum() / nucleo.sum() > 0.7
+        assert m.mean() < 0.05  # o halo difuso não vira máscara
+    assert (mascara_reflexo(sq, fov) > 0).mean() < 0.005
+
+
+def test_limiar_multifonte_garante_sensibilidade_em_cada_fonte():
+    from oio_preproc.avaliacao import limiar_multifonte
+    g = np.random.default_rng(0)
+    y1, y2 = g.integers(0, 2, 400), g.integers(0, 2, 400)
+    s1 = y1 + g.normal(0, 0.6, 400)
+    s2 = y2 + g.normal(0, 0.6, 400) - 0.5  # fonte com escores deslocados
+    lim, tab = limiar_multifonte({"a": (y1, s1), "b": (y2, s2)}, 0.9)
+    assert all(t["sensibilidade"] >= 0.9 for t in tab)
+
+
 def test_fda_transfere_media_de_cor(retina):
     sq, _ = padronizar(retina, 256)
     alvo = np.zeros_like(sq)

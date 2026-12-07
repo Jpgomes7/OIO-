@@ -29,6 +29,20 @@ def limiar_para_sensibilidade(y, s, sensibilidade: float = 0.90):
     return float(thr[i]), float(tpr[i]), float(1 - fpr[i])
 
 
+def limiar_multifonte(conjuntos: dict, sensibilidade: float = 0.90):
+    """Ponto de corte que garante a sensibilidade-alvo em CADA fonte de calibração.
+
+    `conjuntos` = {nome: (y, s)}. O limiar de uma fonte só sobe a sensibilidade das outras se for menor,
+    então o escolhido é o menor dos limiares por fonte. Retorna (limiar, [{fonte, n, sensibilidade, especificidade}])."""
+    limiar = min(limiar_para_sensibilidade(y, s, sensibilidade)[0] for y, s in conjuntos.values())
+    tabela = []
+    for nome, (y, s) in conjuntos.items():
+        y, s = np.asarray(y), np.asarray(s)
+        tabela.append({"fonte": nome, "n": len(y), "sensibilidade": float((s[y == 1] >= limiar).mean()),
+                       "especificidade": float((s[y == 0] < limiar).mean())})
+    return limiar, tabela
+
+
 def medir_latencia(fn, *args, n: int = 20, aquecimento: int = 3, **kw) -> dict:
     for _ in range(aquecimento):
         fn(*args, **kw)

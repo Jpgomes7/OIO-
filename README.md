@@ -45,6 +45,7 @@ Para gerar o zip de novo: `python scripts/empacotar_colab.py`.
 | 04 | `04_DMRI` | fóvea, recorte macular, grade ETDRS, 60 descritores, fusão com embeddings |
 | 05 | `05_Treino_e_Exportacao` | RD referível com simulação OIO e *focal loss*; TFLite FP16/INT8; `modelos/config.json` |
 | — | `OIO_Completo` | 00–05 num único arquivo (gerado por `scripts/juntar_notebooks.py`) |
+| — | `resultados/OIO_Completo_executado_2026-12-02` | execução de 02/12 no Colab, com saídas (antes das correções de ordem da simulação, reflexo, U-Net e limiar) |
 
 As ablações usam o mesmo protocolo: backbone congelado (EfficientNet-B0) → regressão logística → AUROC com IC95%
 no teste interno e em bases externas, com divisão por grupo. Defina `OIO_AMOSTRA=50` para uma execução rápida.
