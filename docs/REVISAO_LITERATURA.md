@@ -69,7 +69,7 @@ Ordem recomendada, toda em OpenCV, executada **no Pi**:
 
 ## 3. Simulação do domínio OIO no treino (novo)
 
-Não temos milhares de imagens do OIO. Então trazemos as bases públicas **para perto do OIO** na hora do treino:
+O projeto não usa fotos de pessoas tiradas com o OIO (sem aprovação do comitê de ética). Então trazemos as bases públicas **para perto do OIO** na hora do treino:
 
 | Aumento | Parâmetro sugerido | Justificativa |
 |---|---|---|
@@ -79,7 +79,7 @@ Não temos milhares de imagens do OIO. Então trazemos as bases públicas **para
 | Desfoque gaussiano / de movimento | σ ∈ [0, 2] | Foco manual por cremalheira |
 | Ruído + JPEG | σ ∈ [0, 8], q ∈ [60, 95] | Sensor barato |
 | Temperatura de cor / gama | ±15% por canal, γ ∈ [0,8, 1,2] | LED diferente do flash de retinógrafo |
-| **FDA — Fourier Domain Adaptation** | trocar amplitude de baixa frequência (β ≈ 0,01–0,05) por uma imagem **real do OIO** | Basta **~20–50 capturas do OIO** para transferir o "estilo" para milhares de imagens públicas ([FDG/Fourier DG, arXiv 2309.09866](https://arxiv.org/pdf/2309.09866)); estratégia análoga de adaptação de estilo entre câmeras reduziu falsos positivos em RD ([SCR-Net, BMJ Open Ophthalmol 2025](https://pubmed.ncbi.nlm.nih.gov/41274670/)). |
+| FDA — Fourier Domain Adaptation: **não usada no projeto** | trocaria a amplitude de baixa frequência (β ≈ 0,01–0,05) pela de uma imagem **real do OIO** | Exige capturas reais do aparelho como referência de estilo, que o projeto não usa (sem aprovação do comitê de ética). Fica registrada só como referência da literatura ([FDG/Fourier DG, arXiv 2309.09866](https://arxiv.org/pdf/2309.09866)); estratégia análoga de adaptação de estilo entre câmeras reduziu falsos positivos em RD ([SCR-Net, BMJ Open Ophthalmol 2025](https://pubmed.ncbi.nlm.nih.gov/41274670/)). |
 
 Alerta complementar: o CauDR ([arXiv 2309.15493](https://arxiv.org/html/2309.15493v1)) mostra que redes de RD aprendem **atalhos de cor/saturação** (imagem mais saturada → grau mais alto). Aumento de cor + normalização em LAB mitiga isso.
 
@@ -160,7 +160,7 @@ Alerta complementar: o CauDR ([arXiv 2309.15493](https://arxiv.org/html/2309.154
 | **Conteúdo** (novo) | o disco/mácula esperado foi encontrado? | já calculado |
 | Aprendido (QuickQual-MEME adaptado) | LR sobre embeddings do backbone | ~0 ms extra |
 
-**Limiar:** calibrar os limiares em imagens do **próprio OIO** marcadas como boa/ruim pela equipe (100–200 imagens bastam). O QuickQual caiu para ~0,74 de acurácia em base externa (DeepDRiD) — limiares de EyeQ não transferem direto.
+**Limiar:** calibrar os limiares nas bases públicas (as imagens graduáveis definem o que passa) e conferir que as degradações sintéticas (desfoque, escurecimento, ruído, reflexo) são reprovadas. Não usamos fotos do OIO para isso (sem aprovação do comitê de ética). O QuickQual caiu para ~0,74 de acurácia em base externa (DeepDRiD) — limiares de EyeQ não transferem direto.
 
 ---
 
@@ -168,7 +168,7 @@ Alerta complementar: o CauDR ([arXiv 2309.15493](https://arxiv.org/html/2309.154
 
 - **Runtime:** `tflite-runtime` / `ai-edge-litert` com **XNNPACK e 4 threads** (reduz latência 2–3× em CPU A72).
 - **Ordem de grandeza no Pi 4** (blogs, não revisado por pares — **medir no nosso Pi**): MobileNetV3-Small ~23 ms; EfficientNet-Lite0 67–136 ms; MobileNetV3-Large ~89 ms; MobileNetV2 FP32 ~90 ms e INT8 ~45 ms ([dev.to/tildalice](https://dev.to/tildalice/mobilenet-v3-vs-efficientnet-lite-pi-4-latency-benchmarks-14am); [Arm Learning Paths](https://learn.arm.com/courses/executorch-on-arm/optimize-image-classification/benchmark-pytorch-and-fp32-executorch-on-the-raspberry-pi/measure-the-runtime-change-on-target-hardware/)). Use `benchmark_model` no Pi.
-- **Escolha:** **EfficientNet-B0 ou MobileNetV3-Large** em FP16 como primeira opção (Farah & Alkhatib 2026; queda < 2% em Shain & Daniel 2026). INT8 só depois, com conjunto de calibração representativo (incluindo imagens OIO).
+- **Escolha:** **EfficientNet-B0 ou MobileNetV3-Large** em FP16 como primeira opção (Farah & Alkhatib 2026; queda < 2% em Shain & Daniel 2026). INT8 só depois, com conjunto de calibração representativo (imagens públicas com simulação OIO).
 - **Observação:** EfficientNet com ativações *swish* quantiza pior em INT8 que MobileNet; se for para INT8, prefira **EfficientNet-Lite0** ou **MobileNetV3**.
 - **Grad-CAM:** só sob demanda, a partir do modelo FP32 (padrão EdgeRetina), e rotulado como "auditoria", nunca como localização de lesão (Dice ≈ 0,13).
 

@@ -75,6 +75,13 @@ def test_fluxo_aprovado_gera_entradas(retina):
     assert r.extras["descritores_dmri"].shape == (60,) and r.tempos_ms["total"] > 0
 
 
+def test_fluxo_disco_incerto_pede_recaptura_so_do_glaucoma(retina):
+    r = F.processar_captura(retina, confianca_min_disco=1e9)
+    assert r.aprovada and "glaucoma" in r.recapturar
+    assert "glaucoma" not in r.entradas and "glaucoma_segmentacao" not in r.entradas
+    assert {"rd", "dmri"} <= set(r.entradas) and "disco" in r.extras
+
+
 def test_fluxo_reprovado_nao_gera_entradas(retina):
     r = F.processar_captura((retina * 0.1).astype(np.uint8))
     assert not r.aprovada and not r.entradas

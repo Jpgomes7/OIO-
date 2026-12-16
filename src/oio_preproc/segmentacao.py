@@ -1,12 +1,14 @@
-"""Segmentação de disco óptico e escavação: U-Net leve (encoder MobileNetV2) para a ROI de 2,5 DD."""
+"""Segmentação de disco óptico e escavação: U-Net leve (encoder MobileNetV2) para a ROI de 2,5 DD, entrada 224 px."""
 from __future__ import annotations
 
 import numpy as np
 
 
-def unet(lado: int = 256, alpha: float = 0.35):
+def unet(lado: int = 224, alpha: float = 0.35):
     """Encoder MobileNetV2 pré-treinado com BatchNorm em modo de inferência: com poucas imagens, as
-    estatísticas móveis do BN não acompanham o ajuste fino e a validação diverge desde a 1ª época."""
+    estatísticas móveis do BN não acompanham o ajuste fino e a validação diverge desde a 1ª época.
+    No decodificador, o BN usa momento 0,9 (e não 0,99): com ~20 lotes por época, as médias móveis do padrão
+    levam dezenas de épocas para alcançar as do treino e a validação fica presa perto de zero nesse meio-tempo."""
     import tensorflow as tf
     L = tf.keras.layers
     base = tf.keras.applications.MobileNetV2(input_shape=(lado, lado, 3), include_top=False, alpha=alpha,
@@ -20,7 +22,7 @@ def unet(lado: int = 256, alpha: float = 0.35):
     for pulo, f in zip(reversed(s[:-1]), (192, 96, 48, 32)):
         x = L.Conv2DTranspose(f, 3, strides=2, padding="same")(x)
         x = L.Concatenate()([x, pulo])
-        x = L.Activation("relu")(L.BatchNormalization()(L.SeparableConv2D(f, 3, padding="same", use_bias=False)(x)))
+        x = L.Activation("relu")(L.BatchNormalization(momentum=0.9)(L.SeparableConv2D(f, 3, padding="same", use_bias=False)(x)))
     x = L.Conv2DTranspose(16, 3, strides=2, padding="same", activation="relu")(x)
     return tf.keras.Model(ent, L.Conv2D(2, 1, activation="sigmoid", dtype="float32")(x))
 
@@ -56,9 +58,10 @@ def _aumentar(x, y):
 
 
 def treinar(X: np.ndarray, Y: np.ndarray, itr: np.ndarray, iva: np.ndarray, epocas: int = 60, lote: int = 16,
-            taxa: float = 3e-4, paciencia: int = 12, verbose: int = 2):
+            taxa: float = 3e-4, paciencia: int = 12, inicio_parada: int = 15, verbose: int = 2):
     """Treina a U-Net em X[itr] e escolhe os pesos pelo Dice de validação em X[iva] (nunca no teste).
-    Retorna (modelo, histórico)."""
+    A parada antecipada só passa a valer depois de `inicio_parada` épocas, quando o BN do decodificador já se
+    estabilizou; antes disso a validação oscila e a parada cortava o treino cedo demais. Retorna (modelo, histórico)."""
     import tensorflow as tf
     modelo = unet(X.shape[1])
     modelo.compile(tf.keras.optimizers.Adam(taxa), loss=perda, metrics=[dice_disco, dice_escavacao])
@@ -66,7 +69,7 @@ def treinar(X: np.ndarray, Y: np.ndarray, itr: np.ndarray, iva: np.ndarray, epoc
           .shuffle(len(itr)).map(_aumentar, num_parallel_calls=tf.data.AUTOTUNE).batch(lote)
           .prefetch(tf.data.AUTOTUNE))
     cb = [tf.keras.callbacks.EarlyStopping("val_dice_escavacao", mode="max", patience=paciencia,
-                                           restore_best_weights=True),
+                                           restore_best_weights=True, start_from_epoch=inicio_parada),
           tf.keras.callbacks.ReduceLROnPlateau("val_loss", factor=0.5, patience=5, min_lr=1e-5)]
     hist = modelo.fit(ds, validation_data=(X[iva].astype(np.float32), Y[iva].astype(np.float32)),
                       epochs=epocas, verbose=verbose, callbacks=cb)

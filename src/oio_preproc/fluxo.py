@@ -8,7 +8,7 @@ import numpy as np
 
 from .camera import CameraOIO, processar_rajada
 from .dmri import preprocessar_dmri
-from .glaucoma import preprocessar_glaucoma
+from .glaucoma import CONFIANCA_MIN_DISCO, preprocessar_glaucoma
 from .qualidade import LIMIARES_PADRAO, ResultadoQualidade, avaliar_qualidade
 from .rd import preprocessar_rd
 from .texturas import descritores_dmri
@@ -21,10 +21,12 @@ class ResultadoFluxo:
     entradas: dict[str, np.ndarray] = field(default_factory=dict)
     extras: dict = field(default_factory=dict)
     tempos_ms: dict[str, float] = field(default_factory=dict)
+    recapturar: dict[str, str] = field(default_factory=dict)   # ramo → motivo; o ramo fica sem entrada
 
 
 def processar_captura(quadros, camera: CameraOIO | None = None, limiares: dict = LIMIARES_PADRAO,
-                      ramos=("rd", "glaucoma", "dmri"), metodo_rd: str = "clahe_lab", tamanho: int = 224) -> ResultadoFluxo:
+                      ramos=("rd", "glaucoma", "dmri"), metodo_rd: str = "clahe_lab", tamanho: int = 224,
+                      confianca_min_disco: float | None = CONFIANCA_MIN_DISCO) -> ResultadoFluxo:
     """`quadros`: lista de RGB (rajada) ou uma única imagem. Capturas reprovadas não seguem para os ramos."""
     if isinstance(quadros, np.ndarray):
         quadros = [quadros]
@@ -40,16 +42,20 @@ def processar_captura(quadros, camera: CameraOIO | None = None, limiares: dict =
         return ResultadoFluxo(False, q, tempos_ms=t)
 
     fov_graus = camera.fov_graus if camera is not None else 45.0
-    entradas, extras = {}, {}
+    entradas, extras, recapturar = {}, {}, {}
     if "rd" in ramos:
         t0 = time.perf_counter()
         entradas["rd"] = preprocessar_rd(cap["rgb"], tamanho, metodo_rd, fov=cap["fov"])
         t["rd"] = (time.perf_counter() - t0) * 1e3
     if "glaucoma" in ramos:
         t0 = time.perf_counter()
-        g = preprocessar_glaucoma(cap["rgb"], fov_graus, tamanho=tamanho, fov=cap["fov"])
-        entradas["glaucoma"], entradas["glaucoma_segmentacao"] = g["roi_classificacao"], g["roi_segmentacao"]
+        g = preprocessar_glaucoma(cap["rgb"], fov_graus, tamanho=tamanho, fov=cap["fov"],
+                                  confianca_min=confianca_min_disco)
         extras["disco"] = g["disco"]
+        if g["disco_confiavel"]:
+            entradas["glaucoma"], entradas["glaucoma_segmentacao"] = g["roi_classificacao"], g["roi_segmentacao"]
+        else:   # recorte provavelmente fora do disco: não classificar, pedir nova foto centrada no disco
+            recapturar["glaucoma"] = "disco óptico não localizado com segurança"
         t["glaucoma"] = (time.perf_counter() - t0) * 1e3
     if "dmri" in ramos:
         t0 = time.perf_counter()
@@ -59,4 +65,4 @@ def processar_captura(quadros, camera: CameraOIO | None = None, limiares: dict =
         extras["fovea_ancora"] = d["ancora"]
         t["dmri"] = (time.perf_counter() - t0) * 1e3
     t["total"] = sum(t.values())
-    return ResultadoFluxo(True, q, entradas, extras, t)
+    return ResultadoFluxo(True, q, entradas, extras, t, recapturar)

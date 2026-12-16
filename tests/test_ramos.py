@@ -46,6 +46,12 @@ def test_glaucoma_rois(retina):
     assert g["roi_segmentacao"].shape == (256, 256, 3) and g["roi_classificacao"].shape == (224, 224, 3)
 
 
+def test_glaucoma_trava_de_confianca(retina):
+    assert G.preprocessar_glaucoma(retina)["disco_confiavel"]          # disco nítido passa no limite padrão
+    assert not G.preprocessar_glaucoma(retina, confianca_min=1e9)["disco_confiavel"]
+    assert G.preprocessar_glaucoma(retina, confianca_min=None)["disco_confiavel"]
+
+
 def test_vcdr_de_mascaras():
     disco = np.zeros((100, 100), np.uint8)
     esc = np.zeros_like(disco)
@@ -65,8 +71,25 @@ def test_vcdr_analitico_ordena_glaucoma():
 def test_fovea_do_lado_oposto_ao_disco(olho):
     d = D.preprocessar_dmri(retina_sintetica(768, seed=4, olho=olho))
     fx = d["fovea"][0]
-    assert d["ancora"] == "disco"
+    assert d["ancora"] in ("disco", "disco_anatomica")
     assert (fx < d["disco"].cx) if olho == "OD" else (fx > d["disco"].cx)
+
+
+def test_fovea_ignora_mancha_escura_longe_do_palpite():
+    """Uma mancha escura (hemorragia) dentro da janela, mas longe do palpite anatômico, não deve virar a fóvea."""
+    import cv2
+    from oio_preproc.padronizacao import mascara_fov
+    rgb = retina_sintetica(768, seed=4, olho="OD")
+    fov = mascara_fov(rgb)
+    disco = G.localizar_disco(rgb, fov)
+    lado = 1.0 if fov.shape[1] / 2 >= disco.cx else -1.0
+    ex, ey = disco.cx + lado * 2.5 * disco.dd, disco.cy + 0.3 * disco.dd
+    mx, my = int(ex), int(ey + 0.9 * disco.dd)                  # 0,9 DD abaixo do palpite: dentro da janela de 1 DD
+    cv2.circle(rgb, (mx, my), int(0.15 * disco.dd), (5, 2, 2), -1)
+    x0, y0, _, a0 = D.localizar_fovea(rgb, fov, disco, desvio_max_dd=None)
+    x1, y1, _, a1 = D.localizar_fovea(rgb, fov, disco)
+    assert math.hypot(x0 - mx, y0 - my) < 0.2 * disco.dd            # sem a regra: cai na mancha
+    assert a1 == "disco_anatomica" and math.hypot(x1 - ex, y1 - ey) < 0.1 * disco.dd
 
 
 def test_aneis_etdrs_disjuntos():

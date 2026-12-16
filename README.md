@@ -62,7 +62,7 @@ oio-preproc/
 │   ├── glaucoma.py       localização do disco, ROIs, VCDR
 │   ├── dmri.py           fóvea, normalização de cor, anéis ETDRS
 │   ├── texturas.py       GLCM, LBP, cor (NumPy puro)
-│   ├── aumento.py        simulação do OIO, Fourier Domain Adaptation
+│   ├── aumento.py        simulação do OIO (FDA no código, fora do pipeline)
 │   ├── curadoria.py      pHash, quase-duplicatas, grupos
 │   ├── fluxo.py          captura → qualidade → entradas dos três ramos
 │   ├── inferencia.py     modelos TFLite (LiteRT)
@@ -83,7 +83,8 @@ from oio_preproc.fluxo import processar_captura
 
 r = processar_captura(quadros, CameraOIO.carregar("modelos/camera_oio.npz"))
 if r.aprovada:
-    r.entradas["rd"], r.entradas["glaucoma"], r.entradas["dmri"]   # uint8 224×224×3
+    r.entradas            # {"rd", "glaucoma", "dmri"} → uint8 224×224×3
+    r.recapturar          # ramos sem entrada e o motivo, ex.: {"glaucoma": "disco óptico não localizado com segurança"}
 else:
     print(r.qualidade.motivos)                                     # pedir nova captura
 ```

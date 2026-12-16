@@ -71,7 +71,8 @@ def simular_oio(rgb: np.ndarray, rng: np.random.Generator | None = None, p: floa
 
 def fda(origem: np.ndarray, alvo: np.ndarray, beta: float = 0.03) -> np.ndarray:
     """Fourier Domain Adaptation: troca a amplitude de baixa frequência de `origem`
-    pela de `alvo` (captura real do OIO), mantendo a fase (estrutura) de `origem`."""
+    pela de `alvo`, mantendo a fase (estrutura) de `origem`. Fora do pipeline: o alvo seria uma captura real do
+    OIO, e o projeto não usa fotos de pessoas tiradas com o aparelho (sem aprovação do comitê de ética)."""
     alvo = cv2.resize(alvo, origem.shape[1::-1], interpolation=cv2.INTER_AREA)
     h, w = origem.shape[:2]
     b, cy, cx = max(1, int(min(h, w) * beta)), h // 2, w // 2

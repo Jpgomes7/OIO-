@@ -9,7 +9,8 @@ import numpy as np
 from .camera import mascara_reflexo, nitidez
 from .padronizacao import mascara_fov, reduzir
 
-# Pontos de partida; calibrar com capturas do próprio aparelho (calibrar_limiares).
+# Pontos de partida; calibrar nas bases públicas (calibrar_limiares). Não usar fotos de pessoas tiradas com o OIO
+# (sem aprovação do comitê de ética).
 LIMIARES_PADRAO: dict[str, tuple[str, float]] = {
     "fracao_fov": (">=", 0.25),
     "nitidez": (">=", 0.5),

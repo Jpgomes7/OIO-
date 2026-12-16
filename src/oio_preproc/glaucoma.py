@@ -12,6 +12,12 @@ from .padronizacao import (diametro_disco_px, estender_borda, maior_componente, 
                            recorte_quadrado)
 from .rd import clahe_lab, mapa_vascular
 
+# Abaixo desta confiança o disco é dado como não encontrado e a captura deve ser refeita.
+# PAPILA (n=488, fov_graus=30): sem trava 87,9% das localizações a < 1 DD; com ≥ 2,5 aceita 88,7% das
+# fotos e 94,0% delas a < 1 DD. A nota depende de `fov_graus`. Calibrado só em bases públicas
+# (o projeto não usa fotos de pessoas tiradas com o OIO: sem aprovação do comitê de ética).
+CONFIANCA_MIN_DISCO = 2.5
+
 
 @dataclass
 class Disco:
@@ -64,12 +70,16 @@ def localizar_disco(rgb: np.ndarray, fov: np.ndarray, fov_graus: float = 45.0) -
 
 def preprocessar_glaucoma(rgb: np.ndarray, fov_graus: float = 45.0, trabalho: int = 768, dd_segmentacao: float = 2.5,
                           dd_classificacao: float = 4.0, tamanho_segmentacao: int = 256, tamanho: int = 224,
-                          clip: float = 1.5, fov: np.ndarray | None = None) -> dict:
+                          clip: float = 1.5, fov: np.ndarray | None = None,
+                          confianca_min: float | None = CONFIANCA_MIN_DISCO) -> dict:
+    """`disco_confiavel` é False quando a confiança do localizador fica abaixo de `confianca_min` (`None` desliga
+    a trava). As ROIs são devolvidas mesmo assim, para análise; no aparelho, quem chama deve pedir recaptura."""
     sq, m = padronizar(rgb, trabalho, fov)
     disco = localizar_disco(sq, m, fov_graus)
     realce = clahe_lab(estender_borda(sq, m), clip=clip)
     return {
         "disco": disco,
+        "disco_confiavel": confianca_min is None or disco.confianca >= confianca_min,
         "roi_segmentacao": recorte_quadrado(realce, disco.cx, disco.cy, dd_segmentacao * disco.dd, tamanho_segmentacao),
         "roi_classificacao": recorte_quadrado(realce, disco.cx, disco.cy, dd_classificacao * disco.dd, tamanho),
         "inteira": cv2.resize(realce * m[..., None], (tamanho, tamanho), interpolation=cv2.INTER_AREA),

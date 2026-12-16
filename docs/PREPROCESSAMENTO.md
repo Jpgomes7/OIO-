@@ -91,9 +91,9 @@ Foto da câmera → [1] Correção da câmera → [2] Portão de qualidade → [
 | Reflexo central sintético | O reflexo da lente | Ensina a IA a ignorar o reflexo. |
 | Desfoque, ruído, compressão JPEG | Foco manual e sensor barato | Robustez a fotos imperfeitas que ainda passam no portão de qualidade. |
 | Variação de cor e gama | LED diferente do flash de retinógrafo | Evita que a IA associe cor/saturação ao grau da doença, um atalho que já foi documentado na literatura. |
-| **FDA (Fourier Domain Adaptation)** | O "estilo" exato da nossa câmera | Com 20–50 fotos reais do OIO, o estilo da nossa câmera é transferido para milhares de imagens públicas. |
+| FDA (Fourier Domain Adaptation): **não usada** | O "estilo" exato da nossa câmera | Exigiria fotos reais do OIO como referência. O projeto não usa fotos de pessoas tiradas com o aparelho (sem aprovação do comitê de ética), então a FDA ficou fora do pipeline. |
 
-**Por que existe:** ainda não temos milhares de fotos do nosso aparelho com diagnóstico. Então as bases públicas são aproximadas da realidade do OIO na hora do treino.
+**Por que existe:** o projeto não usa fotos de pessoas tiradas com o OIO, porque não há aprovação do comitê de ética. Então as bases públicas são aproximadas da realidade do OIO na hora do treino, e essa simulação é a única ponte entre as duas.
 
 ---
 

@@ -12,8 +12,14 @@ NOMES_ANEIS = ("central", "interno", "externo")
 
 
 def localizar_fovea(rgb: np.ndarray, fov: np.ndarray, disco: Disco | None = None, fov_graus: float = 45.0,
-                    confianca_min: float = 2.5):
+                    confianca_min: float = 2.5, desvio_max_dd: float | None = 0.8):
     """Fóvea a ~2,5 DD temporal e ~0,3 DD inferior ao disco, refinada pelo mínimo de L.
+
+    Com âncora no disco, o refinamento só é aceito se cair a até `desvio_max_dd` do palpite anatômico; senão fica
+    o palpite (âncora "disco_anatomica"). No ADAM, o mínimo de L caía em hemorragias, cicatrizes e vasos e levava
+    16% das fóveas a mais de 1 DD do lugar; o palpite sozinho erra > 1 DD em ~2%. O limite de 0,8 DD foi escolhido no
+    treino do ADAM (melhor faixa: 0,7–0,9) e conferido no teste + validação. Com >= 1 DD (o raio da janela) a regra não
+    atua; `None` também a desliga.
     Retorna (x, y, dd_px, ancora)."""
     h, w = fov.shape
     dd = disco.dd if disco is not None else diametro_disco_px(fov, fov_graus)
@@ -30,6 +36,8 @@ def localizar_fovea(rgb: np.ndarray, fov: np.ndarray, disco: Disco | None = None
     if janela.sum() < 10:
         return float(np.clip(ex, 0, w - 1)), float(np.clip(ey, 0, h - 1)), float(dd), ancora + "_estimada"
     fy, fx = np.unravel_index(int(np.argmin(np.where(janela, L, np.inf))), L.shape)
+    if ancora == "disco" and desvio_max_dd is not None and np.hypot(fx - ex, fy - ey) > desvio_max_dd * dd:
+        return float(np.clip(ex, 0, w - 1)), float(np.clip(ey, 0, h - 1)), float(dd), "disco_anatomica"
     return float(fx), float(fy), float(dd), ancora
 
 

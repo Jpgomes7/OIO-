@@ -29,11 +29,14 @@ espelhos Parquet no Hugging Face Hub (sem cadastro). Cada imagem é reduzida par
    em 1024 px; o VCDR de referência tem erro típico < 0,02).
 4. **ODIR está em 512×512** e tem rótulos por paciente; serve como teste de diversidade, não de detalhe fino.
 5. **Messidor-2 e APTOS** têm termos de uso próprios: use para pesquisa e não redistribua o pacote de dados publicamente.
-6. **Nenhuma base é do OIO.** Os resultados medem robustez entre câmeras de mesa e sob simulação do OIO; a validação
-   do produto exige capturas do próprio aparelho com laudo.
+6. **Nenhuma base é do OIO.** Os resultados medem robustez entre câmeras de mesa e sob simulação do OIO; o projeto não
+   usa fotos de pessoas tiradas com o OIO (sem aprovação do comitê de ética), então nenhum número aqui mede o desempenho
+   no aparelho real.
 
 ## Imagens do OIO
-Acrescente linhas ao manifesto com `fonte = "OIO"` e as mesmas colunas (o `paciente` é obrigatório para a divisão por grupo).
+**Não usar.** O projeto não usa fotos de pessoas tiradas com o OIO, porque não há aprovação do comitê de ética.
+Não acrescente linhas com `fonte = "OIO"` ao manifesto. Fotos de alvos sem pessoas (tabuleiro de calibração, alvo
+branco) servem só para `scripts/calibrar_camera.py` e não entram no manifesto.
 
 ## Esquema de `data/manifest.csv`
 | Coluna | Significado |

@@ -66,7 +66,11 @@ def main() -> int:
     if not r.aprovada:
         saida["recapturar"] = r.qualidade.motivos
     else:
+        if r.recapturar:
+            saida["recapturar"] = r.recapturar
         for ramo, info in cfg["ramos"].items():
+            if ramo not in r.entradas:   # ramo pediu recaptura
+                continue
             t0 = time.perf_counter()
             p = ModeloTFLite(MODELOS / info["modelo"])(r.entradas[ramo])
             saida[ramo] = {"probabilidade": round(p, 4), "encaminhar": p >= info["limiar"]}
