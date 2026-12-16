@@ -69,3 +69,21 @@ def test_calibrar_limiares_cobertura(retina, rng):
     lim = Q.calibrar_limiares(ms, np.ones(20, bool), 0.95)
     aprov = np.mean([Q.aplicar_limiares(m, lim).adequada for m in ms])
     assert aprov >= 0.6
+
+
+def test_blocagem_e_queda_de_borda_detectam_os_defeitos(retina):
+    from oio_preproc import aumento as A, qualidade as Q
+    from oio_preproc.padronizacao import padronizar
+    sq, _ = padronizar(retina, 512)
+    m0 = Q.metricas_qualidade(sq)
+    mj = Q.metricas_qualidade(A.degradar(sq, "jpeg", 4))
+    mi = Q.metricas_qualidade(A.degradar(sq, "iluminacao", 4))
+    assert mj["blocagem"] > m0["blocagem"] + 0.5
+    assert mi["queda_borda"] > m0["queda_borda"] + 0.15
+
+
+def test_calibracao_respeita_limites_por_dano():
+    from oio_preproc import qualidade as Q
+    met = [{k: 50.0 for k in Q.LIMIARES_PADRAO}] * 20
+    lim = Q.calibrar_limiares(met, np.ones(20, bool))
+    assert lim["ruido"][1] == Q.LIMITES_POR_DANO["ruido"][1]

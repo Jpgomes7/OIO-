@@ -100,3 +100,41 @@ def test_assinatura_separa_reencode_de_outra_retina():
     c = retina_sintetica(512, 9)
     corr = lambda x, y: float(Cu.assinatura(x)[1].astype(np.float32) @ Cu.assinatura(y)[1].astype(np.float32)) / 4096
     assert corr(a, b) > 0.95 > corr(a, c)
+
+
+@pytest.mark.parametrize("tipo", [t for t in A.TIPOS_DEGRADACAO if t != "campo"])
+def test_degradar_niveis_crescentes(retina, tipo):
+    sq, _ = padronizar(retina, 384)
+    assert np.array_equal(A.degradar(sq, tipo, 0), sq)
+    difs = []
+    for nivel in A.NIVEIS[1:]:
+        x = A.degradar(sq, tipo, nivel, np.random.default_rng(7))
+        assert x.shape == sq.shape and x.dtype == np.uint8
+        difs.append(np.abs(x.astype(float) - sq).mean())
+    assert all(b > a for a, b in zip(difs, difs[1:])), (tipo, difs)
+
+
+def test_degradar_mesmo_nivel_mesma_forca(retina):
+    sq, _ = padronizar(retina, 384)
+    a, b = (A.degradar(sq, "desfoque", 3, np.random.default_rng(s)) for s in (1, 2))
+    assert np.array_equal(a, b)
+    with pytest.raises(ValueError):
+        A.degradar(sq, "desfoque", 5)
+    with pytest.raises(ValueError):
+        A.degradar(sq, "neblina", 1)
+
+
+def test_degradar_captura_parte_da_imagem_crua(retina):
+    x = A.degradar_captura(retina, "reflexo", 2, lado=384)
+    assert x.shape == (384, 384, 3) and x.dtype == np.uint8
+
+
+def test_degradar_campo_mostra_menos_retina_a_cada_nivel():
+    s = 384   # rampa horizontal: a faixa de valores visível mede quanto da imagem cabe no campo
+    rampa = np.repeat(np.tile(np.linspace(10, 250, s), (s, 1))[..., None], 3, 2).astype(np.uint8)
+    faixas = []
+    for nivel in A.NIVEIS[1:]:
+        x = A.degradar(rampa, "campo", nivel, np.random.default_rng(3))[..., 0]
+        v = x[x > 0]
+        faixas.append(int(v.max()) - int(v.min()))
+    assert all(b < a for a, b in zip(faixas, faixas[1:])), faixas
