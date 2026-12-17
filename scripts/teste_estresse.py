@@ -98,7 +98,10 @@ def resumir_e_salvar(nome: str, y, S, R, fontes):
     return tab
 
 
-def _prep_rd(x, fov_graus, metodo):
+def _prep_rd(x, fov_graus, metodo, inpaint=False):
+    if inpaint:  # como o aparelho (camera.processar_rajada): núcleo do reflexo apagado antes do pré-processamento
+        from oio_preproc.camera import mascara_reflexo, remover_reflexo
+        x = remover_reflexo(x, mascara_reflexo(x, mascara_fov(x)))
     return RD.preprocessar_rd(x, 224, metodo, trabalho=384), False
 
 
@@ -135,8 +138,8 @@ def rodar_rd(args):
     modelo = keras.models.load_model(pasta / "rd_referivel_efficientnet_b0.keras", compile=False)
     t = dados.tabela_tarefa("rd_referivel", dados.carregar_manifesto())
     teste = amostrar(t[t.fonte.isin(["IDRiD", "Messidor-2"])], args.amostra)
-    print(f"[rd] modelo de modelos/{args.pasta_rd}, realce {metodo}; teste {len(teste)} imagens ({teste.y.sum()} referíveis)")
-    S, R = pontuar_condicoes(list(teste.arquivo), partial(_prep_rd, metodo=metodo),
+    print(f"[rd] modelo de modelos/{args.pasta_rd}, realce {metodo}, inpainting {args.inpaint}; teste {len(teste)} imagens ({teste.y.sum()} referíveis)")
+    S, R = pontuar_condicoes(list(teste.arquivo), partial(_prep_rd, metodo=metodo, inpaint=args.inpaint),
                              lambda X: modelo.predict(X.astype(np.float32), batch_size=64, verbose=0).ravel(), "rd")
     return resumir_e_salvar("rd" + args.sufixo, teste.y.values, S, R, teste.fonte.values)
 
@@ -255,6 +258,8 @@ def main():
     p.add_argument("--epocas-unet", type=int, default=100)
     p.add_argument("--pasta-rd", default="colab_2026-12-02",
                    help="pasta em modelos/ com rd_referivel_efficientnet_b0.keras e config.json ('.' = modelos/)")
+    p.add_argument("--inpaint", action="store_true",
+                   help="RD: apaga o núcleo do reflexo (máscara + inpainting) antes do pré-processamento, como o aparelho")
     p.add_argument("--sufixo", default="", help="sufixo do nome dos arquivos de saída do RD (ex.: _novo)")
     args = p.parse_args()
     t0 = time.time()

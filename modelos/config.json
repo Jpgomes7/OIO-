@@ -1,10 +1,10 @@
 {
- "metodo_rd": "clahe_lab_graham",
+ "metodo_rd": "clahe_verde",
  "tamanho": 224,
  "ramos": {
   "rd": {
    "modelo": "rd_referivel_fp16.tflite",
-   "limiar": 0.1326,
+   "limiar": 0.2931,
    "calibracao": "multifonte (APTOS val + 30% IDRiD/Messidor-2, simulação OIO), sensibilidade ≥ 90% por fonte"
   }
  }

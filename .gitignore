@@ -10,6 +10,7 @@ data/raw/
 data/processed/
 outputs/
 modelos/*.tflite
+modelos/**/*.tflite
 modelos/*.keras
 modelos/**/*.keras
 *.zip
