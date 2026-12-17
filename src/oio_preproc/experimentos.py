@@ -10,6 +10,9 @@ import pandas as pd
 
 from . import dados
 from .aumento import simular_captura
+
+# Muda quando a simulação OIO muda, para não reaproveitar embeddings em cache da simulação antiga.
+VERSAO_SIMULACAO = "cru2"   # cru2 (16/12): faixas ajustadas ao portão de qualidade
 from .avaliacao import auc_ic, limiar_para_sensibilidade
 
 Variante = Callable[[np.ndarray], "np.ndarray | tuple"]
@@ -33,7 +36,7 @@ def representar(arquivos: list[str], variante: Variante, nome: str, extrator=Non
     Retorna (X, ok). Se a variante devolver (imagem, descritores), concatena; (None, descritores) usa só descritores."""
     from joblib import Parallel, delayed
     chave = hashlib.md5("|".join(arquivos).encode()).hexdigest()[:12]
-    tag = f"{nome}_{getattr(extrator, 'arquitetura', 'sem')}_{getattr(extrator, 'tamanho', 0)}_sim{'cru' if simular else 0}_{chave}"
+    tag = f"{nome}_{getattr(extrator, 'arquitetura', 'sem')}_{getattr(extrator, 'tamanho', 0)}_sim{VERSAO_SIMULACAO if simular else 0}_{chave}"
     cache = dados.PROCESSADOS / "embeddings" / f"{tag}.npz"
     if cache.exists():
         d = np.load(cache)

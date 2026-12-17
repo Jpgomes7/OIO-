@@ -51,7 +51,11 @@ def simular_captura(rgb: np.ndarray, rng: np.random.Generator | None = None, p: 
 def simular_oio(rgb: np.ndarray, rng: np.random.Generator | None = None, p: float = 0.8,
                 razao_fov=(0.6, 0.85)) -> np.ndarray:
     """Aproxima uma retinografia de mesa (quadrada, padronizada) de uma captura do OIO:
-    campo de ~30°, distorção, reflexo central, desfoque, cor/gama, ruído e JPEG."""
+    campo de ~30°, distorção, reflexo central, desfoque, iluminação desigual, cor/gama, ruído e JPEG.
+
+    Faixas ajustadas ao portão de qualidade (16/12): ruído e iluminação desigual vão até o limite que o portão
+    aprova, onde o teste de estresse mostrou que o modelo falhava; JPEG fica em qualidade ≥ 85, já que capturas
+    mais comprimidas são recusadas (o aparelho deve gravar sem compressão forte)."""
     rng = rng or np.random.default_rng()
     img = rgb.copy()
     s = img.shape[0]
@@ -66,15 +70,26 @@ def simular_oio(rgb: np.ndarray, rng: np.random.Generator | None = None, p: floa
         img = reflexo_especular(img, rng)
     if rng.random() < 0.5 * p:
         img = cv2.GaussianBlur(img, (0, 0), rng.uniform(0.3, 2.0) * s / 768)  # σ definido a 768 px
+    if rng.random() < 0.5 * p:   # iluminação desigual: queda de brilho para a borda, até 45%
+        img = _vinheta(img, rng.uniform(0.05, 0.45), rng)
     if rng.random() < p:
         f = img.astype(np.float32) / 255 * rng.uniform(0.85, 1.15, 3).astype(np.float32)
         img = (np.clip(f, 0, 1) ** rng.uniform(0.8, 1.2) * 255).astype(np.uint8)
-    if rng.random() < 0.6 * p:
-        img = np.clip(img + rng.normal(0, rng.uniform(1, 8), img.shape), 0, 255).astype(np.uint8)
+    if rng.random() < 0.7 * p:   # ruído do sensor, σ até 5 (o portão recusa a partir de σ ≈ 6)
+        img = np.clip(img + rng.normal(0, rng.uniform(1, 5), img.shape), 0, 255).astype(np.uint8)
     if rng.random() < 0.5 * p:
-        img = cv2.imdecode(cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, int(rng.integers(60, 95))])[1],
+        img = cv2.imdecode(cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, int(rng.integers(85, 101))])[1],
                            cv2.IMREAD_UNCHANGED)
     return img
+
+
+def _vinheta(rgb: np.ndarray, queda: float, rng: np.random.Generator) -> np.ndarray:
+    """Escurece a imagem do centro para a borda: ganho 1 − queda·(r/R)², com centro levemente deslocado."""
+    s = rgb.shape[0]
+    yy, xx = np.mgrid[0:s, 0:s].astype(np.float32)
+    cx, cy = s / 2 + rng.normal(0, 0.05 * s), s / 2 + rng.normal(0, 0.05 * s)
+    d2 = ((xx - cx) ** 2 + (yy - cy) ** 2) / (0.49 * s) ** 2
+    return np.clip(rgb * np.clip(1 - queda * d2, 0, 1)[..., None], 0, 255).astype(np.uint8)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -135,11 +150,7 @@ def degradar(rgb: np.ndarray, tipo: str, nivel: int, rng: np.random.Generator | 
         centro = (int(s / 2 + rng.normal(0, 0.03 * s)), int(s / 2 + rng.normal(0, 0.03 * s)))
         return _pintar_reflexo(rgb, centro, 0.025 * v, 0.08 * v, 0.45 * v)
     if tipo == "iluminacao":
-        yy, xx = np.mgrid[0:s, 0:s].astype(np.float32)
-        cx, cy = s / 2 + rng.normal(0, 0.05 * s), s / 2 + rng.normal(0, 0.05 * s)
-        d2 = ((xx - cx) ** 2 + (yy - cy) ** 2) / (0.49 * s) ** 2
-        ganho = np.clip(1 - v * d2, 0, 1)[..., None]
-        return np.clip(rgb * ganho, 0, 255).astype(np.uint8)
+        return _vinheta(rgb, v, rng)
     if tipo == "cor":
         f = rgb.astype(np.float32) / 255 * np.array([1 + v, 1.0, 1 - v], np.float32)
         return (np.clip(f, 0, 1) ** (1 + v) * 255).astype(np.uint8) * (rgb.max(axis=2, keepdims=True) > 0)

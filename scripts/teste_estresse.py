@@ -130,15 +130,15 @@ def modelo_de_base(tarefa: str, fontes_treino, variante, nome_cache: str, extrat
 
 def rodar_rd(args):
     from tensorflow import keras
-    pasta = MODELOS / "colab_2026-12-02"
+    pasta = MODELOS / args.pasta_rd
     metodo = json.loads((pasta / "config.json").read_text(encoding="utf-8"))["metodo_rd"]
     modelo = keras.models.load_model(pasta / "rd_referivel_efficientnet_b0.keras", compile=False)
     t = dados.tabela_tarefa("rd_referivel", dados.carregar_manifesto())
     teste = amostrar(t[t.fonte.isin(["IDRiD", "Messidor-2"])], args.amostra)
-    print(f"[rd] modelo do Colab 02/12, realce {metodo}; teste {len(teste)} imagens ({teste.y.sum()} referíveis)")
+    print(f"[rd] modelo de modelos/{args.pasta_rd}, realce {metodo}; teste {len(teste)} imagens ({teste.y.sum()} referíveis)")
     S, R = pontuar_condicoes(list(teste.arquivo), partial(_prep_rd, metodo=metodo),
                              lambda X: modelo.predict(X.astype(np.float32), batch_size=64, verbose=0).ravel(), "rd")
-    return resumir_e_salvar("rd", teste.y.values, S, R, teste.fonte.values)
+    return resumir_e_salvar("rd" + args.sufixo, teste.y.values, S, R, teste.fonte.values)
 
 
 def rodar_classificador(nome, tarefa, fontes_treino, fontes_teste, variante, nome_cache, preparar, args):
@@ -253,6 +253,9 @@ def main():
                    choices=["rd", "glaucoma", "dmri", "disco"])
     p.add_argument("--amostra", type=int, default=0, help="imagens por fonte (teste rápido); 0 = todas")
     p.add_argument("--epocas-unet", type=int, default=100)
+    p.add_argument("--pasta-rd", default="colab_2026-12-02",
+                   help="pasta em modelos/ com rd_referivel_efficientnet_b0.keras e config.json ('.' = modelos/)")
+    p.add_argument("--sufixo", default="", help="sufixo do nome dos arquivos de saída do RD (ex.: _novo)")
     args = p.parse_args()
     t0 = time.time()
     for nome in args.modelos:
