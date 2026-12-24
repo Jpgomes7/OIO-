@@ -82,6 +82,34 @@ def test_fluxo_disco_incerto_pede_recaptura_so_do_glaucoma(retina):
     assert {"rd", "dmri"} <= set(r.entradas) and "disco" in r.extras
 
 
+def _segmentador(raio_disco, raio_escavacao):
+    def seg(roi):
+        assert roi.shape == (224, 224, 3)
+        y, x = np.mgrid[:224, :224]
+        r = np.hypot(x - 112, y - 112)
+        return np.stack([r <= raio_disco, r <= raio_escavacao], -1)
+    return seg
+
+
+def test_fluxo_segmentador_confere_o_recorte(retina):
+    r = F.processar_captura(retina, ramos=("glaucoma",), segmentador=_segmentador(45, 20), tamanho_segmentacao=224)
+    assert not r.recapturar and "glaucoma" in r.entradas
+    assert r.extras["vcdr"] == pytest.approx(20 / 45, abs=0.02) and r.extras["mascaras_disco"].shape == (224, 224, 2)
+
+
+@pytest.mark.parametrize("raio", [-1, 15, 100])
+def test_fluxo_disco_de_tamanho_errado_pede_recaptura(retina, raio):
+    r = F.processar_captura(retina, segmentador=_segmentador(raio, -1), tamanho_segmentacao=224)
+    assert r.aprovada and "tamanho" in r.recapturar["glaucoma"]
+    assert "glaucoma" not in r.entradas and "vcdr" not in r.extras
+    assert {"rd", "dmri"} <= set(r.entradas)
+
+
+def test_fluxo_sem_escavacao_nao_informa_vcdr(retina):
+    r = F.processar_captura(retina, ramos=("glaucoma",), segmentador=_segmentador(45, -1), tamanho_segmentacao=224)
+    assert "glaucoma" in r.entradas and "vcdr" not in r.extras
+
+
 def test_fluxo_reprovado_nao_gera_entradas(retina):
     r = F.processar_captura((retina * 0.1).astype(np.uint8))
     assert not r.aprovada and not r.entradas

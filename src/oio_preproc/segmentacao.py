@@ -76,18 +76,27 @@ def treinar(X: np.ndarray, Y: np.ndarray, itr: np.ndarray, iva: np.ndarray, epoc
     return modelo, hist
 
 
+def limpar_mascaras(prob: np.ndarray, limiar: float = 0.5) -> np.ndarray:
+    """Probabilidades (H, W, 2) → máscaras binárias: maior componente do disco; escavação restrita ao disco."""
+    from .padronizacao import maior_componente
+    p = prob > limiar
+    disco = maior_componente(p[..., 0].astype(np.uint8)) > 0 if p[..., 0].any() else p[..., 0]
+    esc = p[..., 1] & disco
+    if esc.any():
+        esc = maior_componente(esc.astype(np.uint8)) > 0
+    return np.stack([disco, esc], -1)
+
+
 def prever(modelo, X: np.ndarray, limiar: float = 0.5) -> np.ndarray:
     """Máscaras binárias (N, H, W, 2): maior componente do disco; escavação restrita ao disco."""
-    from .padronizacao import maior_componente
-    P = modelo.predict(X.astype(np.float32), verbose=0) > limiar
-    out = np.zeros(P.shape, bool)
-    for i, p in enumerate(P):
-        disco = maior_componente(p[..., 0].astype(np.uint8)) > 0 if p[..., 0].any() else p[..., 0]
-        esc = p[..., 1] & disco
-        if esc.any():
-            esc = maior_componente(esc.astype(np.uint8)) > 0
-        out[i, ..., 0], out[i, ..., 1] = disco, esc
-    return out
+    return np.stack([limpar_mascaras(p, limiar) for p in modelo.predict(X.astype(np.float32), verbose=0)])
+
+
+def escavacao_valida(disco: np.ndarray, escavacao: np.ndarray) -> bool:
+    """False quando a máscara de escavação está vazia ou fora do disco, ou seja, não é uma anotação. Guarda contra erro
+    de extração: até 23/12/2026, 92 das 488 máscaras do PAPILA eram a borda da figura (ver `download_data._area_do_grafico`)."""
+    e = escavacao > 0
+    return bool(e.any() and (e & (disco > 0)).sum() > 0.5 * e.sum())
 
 
 def dice(a: np.ndarray, b: np.ndarray) -> float:

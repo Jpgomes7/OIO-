@@ -18,6 +18,14 @@ from .rd import clahe_lab, mapa_vascular
 # (o projeto não usa fotos de pessoas tiradas com o OIO: sem aprovação do comitê de ética).
 CONFIANCA_MIN_DISCO = 2.5
 
+# Lado da ROI de segmentação, em diâmetros de disco.
+DD_SEGMENTACAO = 2.5
+
+# Diâmetro do disco segmentado ÷ diâmetro esperado. Fora desta faixa o recorte não está sobre o disco.
+# PAPILA, 98 fotos de teste: pega 8 dos 14 recortes com erro ≥ 0,5 DD e não recusa nenhum dos 84 certos.
+# A faixa foi escolhida nessas mesmas fotos. Nas outras 390 (331 delas vistas no treino da U-Net): 35 de 62, 0 de 328.
+RAZAO_DISCO_ACEITA = (0.6, 1.5)
+
 
 @dataclass
 class Disco:
@@ -68,7 +76,7 @@ def localizar_disco(rgb: np.ndarray, fov: np.ndarray, fov_graus: float = 45.0) -
     return Disco(float(cx), float(cy), float(raio), float(nota[cy, cx]))
 
 
-def preprocessar_glaucoma(rgb: np.ndarray, fov_graus: float = 45.0, trabalho: int = 768, dd_segmentacao: float = 2.5,
+def preprocessar_glaucoma(rgb: np.ndarray, fov_graus: float = 45.0, trabalho: int = 768, dd_segmentacao: float = DD_SEGMENTACAO,
                           dd_classificacao: float = 4.0, tamanho_segmentacao: int = 256, tamanho: int = 224,
                           clip: float = 1.5, fov: np.ndarray | None = None,
                           confianca_min: float | None = CONFIANCA_MIN_DISCO) -> dict:
@@ -86,6 +94,18 @@ def preprocessar_glaucoma(rgb: np.ndarray, fov_graus: float = 45.0, trabalho: in
         "padronizada": sq,
         "fov": m,
     }
+
+
+def razao_diametro_disco(mascara_disco: np.ndarray, dd_roi: float = DD_SEGMENTACAO) -> float:
+    """Diâmetro do disco segmentado ÷ esperado. `mascara_disco`: ROI quadrada de `dd_roi` diâmetros de disco."""
+    m = np.asarray(mascara_disco) > 0
+    return float(2 * math.sqrt(m.sum() / math.pi) / (m.shape[0] / dd_roi))
+
+
+def recorte_confere(mascara_disco: np.ndarray, dd_roi: float = DD_SEGMENTACAO,
+                    faixa: tuple[float, float] = RAZAO_DISCO_ACEITA) -> bool:
+    """False quando a segmentação não achou um disco de tamanho plausível (ou não achou nenhum) no recorte."""
+    return faixa[0] <= razao_diametro_disco(mascara_disco, dd_roi) <= faixa[1]
 
 
 def altura_vertical(mascara: np.ndarray) -> int:

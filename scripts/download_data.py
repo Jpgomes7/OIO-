@@ -175,16 +175,15 @@ def _gravar_imagem(dados: bytes, destino: Path, max_lado: int) -> tuple[int, int
 
 def _area_do_grafico(m: np.ndarray) -> np.ndarray:
     """No espelho do PAPILA as máscaras são figuras do matplotlib (eixos + margem branca).
-    A área da imagem é o maior retângulo escuro; recorta-se esse retângulo."""
-    escuro = (m < 40).astype(np.uint8)
-    n, lab, stats, _ = cv2.connectedComponentsWithStats(escuro, 8)
-    if n <= 1:
+    A área da imagem são as linhas e colunas quase todas escuras. A caixa do maior componente escuro não serve:
+    ela inclui os traços dos eixos e deixa uma faixa branca na borda, que era confundida com a escavação quando
+    esta era pequena (92 das 488 imagens)."""
+    escuro = m < 40
+    linhas, colunas = escuro.sum(1), escuro.sum(0)
+    ys, xs = np.where(linhas > 0.5 * linhas.max())[0], np.where(colunas > 0.5 * colunas.max())[0]
+    if len(ys) * len(xs) < 0.3 * m.size:
         return m
-    k = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
-    x, y, w, h = stats[k, :4]
-    if w * h < 0.3 * m.size:
-        return m
-    return m[y + 1:y + h - 1, x + 1:x + w - 1]
+    return m[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1]
 
 
 def _gravar_mascara(dados: bytes, destino: Path, tamanho: tuple[int, int]) -> None:

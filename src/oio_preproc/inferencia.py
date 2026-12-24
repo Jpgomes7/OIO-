@@ -16,8 +16,8 @@ def _interpretador():
     return Interpreter
 
 
-class ModeloTFLite:
-    """Modelo binário: recebe uint8 RGB (H×W×3) e devolve a probabilidade da classe positiva."""
+class _TFLite:
+    """Recebe uint8 RGB (H×W×3) e devolve a saída do modelo em float32."""
 
     def __init__(self, caminho: str, threads: int = 4):
         self.it = _interpretador()(model_path=str(caminho), num_threads=threads)
@@ -25,7 +25,7 @@ class ModeloTFLite:
         self.entrada = self.it.get_input_details()[0]
         self.saida = self.it.get_output_details()[0]
 
-    def __call__(self, img: np.ndarray) -> float:
+    def _saida(self, img: np.ndarray) -> np.ndarray:
         x = img[None].astype(np.float32)
         if self.entrada["dtype"] == np.uint8:
             esc, zero = self.entrada["quantization"]
@@ -36,4 +36,23 @@ class ModeloTFLite:
         if self.saida["dtype"] == np.uint8:
             esc, zero = self.saida["quantization"]
             y = (y - zero) * esc
-        return float(y.ravel()[0])
+        return y
+
+
+class ModeloTFLite(_TFLite):
+    """Modelo binário: recebe uint8 RGB (H×W×3) e devolve a probabilidade da classe positiva."""
+
+    def __call__(self, img: np.ndarray) -> float:
+        return float(self._saida(img).ravel()[0])
+
+
+class SegmentadorTFLite(_TFLite):
+    """U-Net de disco e escavação: recebe a ROI uint8 RGB e devolve as máscaras (H, W, 2)."""
+
+    @property
+    def lado(self) -> int:
+        return int(self.entrada["shape"][1])
+
+    def __call__(self, roi: np.ndarray) -> np.ndarray:
+        from .segmentacao import limpar_mascaras
+        return limpar_mascaras(self._saida(roi)[0])

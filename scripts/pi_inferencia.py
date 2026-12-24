@@ -4,6 +4,9 @@
     pip install numpy opencv-python-headless ai-edge-litert && pip install -e . --no-deps
     python scripts/pi_inferencia.py --imagens foto1.jpg foto2.jpg
     python scripts/pi_inferencia.py --camera --rajada 8
+
+Com "segmentacao": {"modelo": "unet_30graus_longo/unet_disco_escavacao_30graus.tflite"} em modelos/config.json, a U-Net
+confere o recorte do disco e a saída traz a razão escavação/disco (VCDR). Sem essa chave, nada muda.
 """
 from __future__ import annotations
 
@@ -21,7 +24,7 @@ sys.path.insert(0, str(RAIZ / "src"))
 
 from oio_preproc.camera import CameraOIO  # noqa: E402
 from oio_preproc.fluxo import processar_captura  # noqa: E402
-from oio_preproc.inferencia import ModeloTFLite  # noqa: E402
+from oio_preproc.inferencia import ModeloTFLite, SegmentadorTFLite  # noqa: E402
 from oio_preproc.qualidade import LIMIARES_PADRAO  # noqa: E402
 
 MODELOS = RAIZ / "modelos"
@@ -60,14 +63,21 @@ def main() -> int:
                 if Path(a.limiares).exists() else LIMIARES_PADRAO)
     cfg = json.loads(Path(a.config).read_text()) if Path(a.config).exists() else {"ramos": {}}
 
-    r = processar_captura(quadros, camera, limiares, ramos=tuple(cfg["ramos"]) or ("rd", "glaucoma", "dmri"),
-                          metodo_rd=cfg.get("metodo_rd", "clahe_lab"))
+    ramos = tuple(cfg["ramos"]) or ("rd", "glaucoma", "dmri")
+    opcoes = {}
+    if "segmentacao" in cfg:
+        seg = SegmentadorTFLite(MODELOS / cfg["segmentacao"]["modelo"])
+        opcoes = {"segmentador": seg, "tamanho_segmentacao": seg.lado}
+        ramos = tuple(dict.fromkeys((*ramos, "glaucoma")))
+    r = processar_captura(quadros, camera, limiares, ramos=ramos, metodo_rd=cfg.get("metodo_rd", "clahe_lab"), **opcoes)
     saida = {"aprovada": r.aprovada, "tempos_ms": {k: round(v) for k, v in r.tempos_ms.items()}}
     if not r.aprovada:
         saida["recapturar"] = r.qualidade.motivos
     else:
         if r.recapturar:
             saida["recapturar"] = r.recapturar
+        if "vcdr" in r.extras:
+            saida["razao_escavacao_disco"] = round(r.extras["vcdr"], 2)
         for ramo, info in cfg["ramos"].items():
             if ramo not in r.entradas:   # ramo pediu recaptura
                 continue

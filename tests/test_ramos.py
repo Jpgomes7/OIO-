@@ -132,3 +132,33 @@ def test_segmentacao_pos_processamento_restringe_escavacao_ao_disco():
     assert m.shape == (2, 64, 64, 2)
     assert m[0, 3, 3, 0] == 0 and m[0, 30, 30, 0] and m[0, 30, 30, 1] and m[0, 55, 55, 1] == 0
     assert SG.dice(m[0, ..., 1], m[0, ..., 1]) == 1.0
+
+
+def test_escavacao_valida_recusa_traco_fora_do_disco():
+    from oio_preproc.segmentacao import escavacao_valida
+    disco = np.zeros((200, 200), np.uint8)
+    disco[60:140, 60:140] = 1
+    boa, traco = np.zeros_like(disco), np.zeros_like(disco)
+    boa[85:115, 85:115] = 1
+    traco[194:200, 5:60] = 1
+    assert escavacao_valida(disco, boa)
+    assert not escavacao_valida(disco, traco)
+    assert not escavacao_valida(disco, np.zeros_like(disco))
+
+
+def _circulo(raio, lado=224, centro=None):
+    y, x = np.mgrid[:lado, :lado]
+    cx, cy = centro or (lado / 2, lado / 2)
+    return (x - cx) ** 2 + (y - cy) ** 2 <= raio ** 2
+
+
+@pytest.mark.parametrize("lado", [224, 256])
+@pytest.mark.parametrize("razao,confere", [(1.0, True), (0.65, True), (1.45, True), (0.5, False), (1.6, False)])
+def test_recorte_confere_pelo_tamanho_do_disco(lado, razao, confere):
+    m = _circulo(razao * lado / 2.5 / 2, lado)
+    assert G.razao_diametro_disco(m) == pytest.approx(razao, abs=0.02)
+    assert G.recorte_confere(m) is confere
+
+
+def test_recorte_sem_disco_nao_confere():
+    assert not G.recorte_confere(np.zeros((224, 224), bool))
